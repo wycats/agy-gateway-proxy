@@ -4,6 +4,7 @@ use std::{thread, time::Duration};
 #[derive(Debug, Clone)]
 pub(crate) struct DesktopApp {
     pub name: String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub launch_target: String,
     pub main_exec: String,
     pub helper_exec: Option<String>,
@@ -21,6 +22,7 @@ pub(crate) trait DesktopProcessOps {
     fn notify(&self, title: &str, message: &str, urgent: bool);
 }
 
+#[cfg(target_os = "macos")]
 pub(crate) fn heal_desktop_apps(ops: &dyn DesktopProcessOps, dry_run: bool) -> Vec<HealReport> {
     heal_desktop_apps_with_timings(
         ops,

@@ -8,6 +8,7 @@ mod unsupported;
 use crate::config::{EnvSettings, InstallPaths};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub enum ServiceKind {
     Daemon,
     LoginTask,
@@ -31,6 +32,7 @@ impl ServiceStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub enum HealOutcome {
     NotRunning,
     AlreadyOnGateway,

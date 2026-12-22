@@ -8,7 +8,9 @@ pub const DEFAULT_UPSTREAM_URL: &str = "https://ai-gateway.vercel.sh/coding-agen
 pub const DEFAULT_WIRE_PROTOCOL: &str = "genai";
 pub const LOCAL_KEYCHAIN_SENTINEL: &str = "local-keychain-proxy";
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const PROXY_SERVICE_LABEL: &str = "dev.agy-gateway.proxy";
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const ENV_SERVICE_LABEL: &str = "dev.agy-gateway.env";
 
 /// Session-level gateway env vars configured and cleared by `agy-gateway-ctl`.
@@ -45,6 +47,7 @@ pub struct EnvSettings {
     pub wire_protocol: String,
     pub api_key: String,
     pub bind_addr: String,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub upstream_url: String,
 }
 
@@ -91,10 +94,12 @@ impl EnvSettings {
 
 #[derive(Debug, Clone)]
 pub struct InstallPaths {
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub home: PathBuf,
     pub bin_dir: PathBuf,
     pub libexec_dir: PathBuf,
     pub lib_dir: PathBuf,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub log_dir: PathBuf,
 }
 
