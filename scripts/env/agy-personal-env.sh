@@ -1,0 +1,20 @@
+# POSIX shell helper to opt a single shell or launch out of the default
+# Antigravity Enterprise Gateway environment (setting AGY_PERSONAL_MODE=1).
+
+agy_unset_gateway_env() {
+  unset \
+    AGY_LLM_GATEWAY_URL \
+    AGY_LLM_GATEWAY_API_KEY \
+    AGY_LLM_GATEWAY_WIRE_PROTOCOL \
+    AGY_LLM_GATEWAY_MODELS \
+    AGY_LLM_GATEWAY_EXTRA_MODELS \
+    AGY_LLM_GATEWAY_TIER_FLASH_LITE \
+    AGY_LLM_GATEWAY_TIER_FLASH \
+    AGY_LLM_GATEWAY_TIER_PRO \
+    AGY_LLM_GATEWAY_HEADERS \
+    AGY_LLM_GATEWAY_PROXY_URL \
+    AGY_LLM_GATEWAY_CA_CERT \
+    AGY_LLM_GATEWAY_CLIENT_CERT \
+    AGY_LLM_GATEWAY_CLIENT_KEY
+  export AGY_PERSONAL_MODE=1
+}
