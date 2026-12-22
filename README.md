@@ -104,6 +104,10 @@ Cargo workspace bridging **Antigravity Enterprise Gateway** (`wireProtocol: "gen
 | `AGY_GATEWAY_KEYCHAIN_SERVICE` | `Vercel AI Gateway` | Keychain service name used when no `Authorization` header is present |
 | `RUST_LOG` | `agy_gateway_proxy=info` | Tracing filter (`agy_gateway_proxy=debug` enables per-request timing/status logs) |
 
+## Known Antigravity behavior
+
+- **256k auto-compaction ceiling on `wireProtocol: "genai"`**: In Enterprise Gateway `genai` mode, Antigravity currently triggers auto-compaction (`CHECKPOINT`) at `256,000` prompt tokens regardless of `maxTokens` in `/catalog.json` (even for 1M-context models). This is enforced client-side by Antigravity rather than by `agy-gateway-proxy`.
+
 ## Development
 
 ```sh

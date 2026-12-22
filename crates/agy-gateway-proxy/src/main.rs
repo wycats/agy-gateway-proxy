@@ -260,7 +260,8 @@ async fn main() {
     let client = reqwest::Client::builder()
         .connect_timeout(PROXY_CONNECT_TIMEOUT)
         .tcp_keepalive(Some(Duration::from_secs(30)))
-        .pool_idle_timeout(Some(Duration::from_secs(90)))
+        // Shorter than typical ~60s upstream edge idle timeouts to avoid reusing half-closed TLS sockets.
+        .pool_idle_timeout(Some(Duration::from_secs(45)))
         .build()
         .expect("failed to build HTTP client");
 
