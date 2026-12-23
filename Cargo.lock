@@ -20,6 +20,7 @@ dependencies = [
 name = "agy-gateway-proxy"
 version = "0.1.0"
 dependencies = [
+ "agy-gateway-ctl",
  "axum",
  "base64 0.22.1",
  "bytes",

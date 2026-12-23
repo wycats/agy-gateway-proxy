@@ -15,7 +15,18 @@ Cargo workspace bridging **Antigravity Enterprise Gateway** (`wireProtocol: "gen
 
    *(On Linux or headless environments, pass `AGY_GATEWAY_UPSTREAM_API_KEY` to `agy-gateway-proxy` instead.)*
 
-2. **Build and install** the proxy daemon, CLI (`~/.local/bin/agy-gateway-ctl`), shell shims (`~/.local/lib/agy-{gateway,personal}-env.sh`), and LaunchAgents (`dev.agy-gateway.{proxy,env}`):
+2. **Install the binaries and background services** (`~/.local/bin/agy-gateway-{proxy,ctl}`, shell shims `~/.local/lib/agy-{gateway,personal}-env.sh`, and LaunchAgents `dev.agy-gateway.{proxy,env}`):
+
+   **Prebuilt binaries (recommended once a release is published):**
+
+   ```sh
+   curl --proto '=https' --tlsv1.2 -LsSf https://github.com/wycats/agy-gateway-proxy/releases/latest/download/agy-gateway-proxy-installer.sh | sh
+   agy-gateway-ctl install
+   ```
+
+   *(Update prebuilt binaries later with `agy-gateway-proxy-update`, then re-run `agy-gateway-ctl install --no-relaunch` to restart the daemon. Signed Windows `.msi` installers are also attached to GitHub Releases.)*
+
+   **Or build and install from source:**
 
    ```sh
    ./scripts/install.sh
@@ -83,7 +94,7 @@ Cargo workspace bridging **Antigravity Enterprise Gateway** (`wireProtocol: "gen
 
 ## `agy-gateway-ctl` commands
 
-- `agy-gateway-ctl install [--proxy-bin <PATH>] [--no-relaunch]` — atomically installs `~/.local/libexec/agy-gateway-proxy`, `~/.local/bin/agy-gateway-ctl`, POSIX env shims (`~/.local/lib/agy-{gateway,personal}-env.sh`), and `$HOME`-templated OS services (`dev.agy-gateway.{proxy,env}` on macOS), configures session env, and verifies `/health`.
+- `agy-gateway-ctl install [--proxy-bin <PATH>] [--no-relaunch]` — installs POSIX env shims (`~/.local/lib/agy-{gateway,personal}-env.sh`) and `$HOME`-templated OS services (`dev.agy-gateway.{proxy,env}` on macOS), configures session env, and verifies `/health`. When run from an installed bin directory (such as `~/.local/bin` via `dist`), registers services against the sibling `agy-gateway-proxy` in place; when run from a build directory or with `--proxy-bin`, atomically copies both binaries into `~/.local/bin`.
 - `agy-gateway-ctl ensure-env [--dry-run] [--no-relaunch]` — sets session gateway env vars and gracefully relaunches desktop apps that started without `AGY_LLM_GATEWAY_URL` (skipping `AGY_PERSONAL_MODE=1`).
 - `agy-gateway-ctl status` (alias `doctor`) — checks session env, background services, live `/health`, and desktop apps without disturbing running windows.
 - `agy-gateway-ctl env [--personal]` — prints POSIX `export`/`unset` lines for shell evaluation.

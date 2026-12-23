@@ -8,8 +8,10 @@ resolver = "3"
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+authors = ["Yehuda Katz <wycats@gmail.com>"]
 license = "MIT"
 repository = "https://github.com/wycats/agy-gateway-proxy"
+homepage = "https://github.com/wycats/agy-gateway-proxy"
 readme = "README.md"
 
 [workspace.dependencies]
@@ -20,3 +22,8 @@ serde_json = "1"
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
+
+# Profile used by `dist` (cargo-dist) for release builds.
+[profile.dist]
+inherits = "release"
+lto = "thin"

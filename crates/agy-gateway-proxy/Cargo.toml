@@ -2,12 +2,29 @@
 name = "agy-gateway-proxy"
 version.workspace = true
 edition.workspace = true
+authors.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 readme.workspace = true
 description = "Local Antigravity Enterprise Gateway (genai) -> Vercel AI Gateway (/v1/responses) proxy and catalog server"
 
+[package.metadata.wix]
+upgrade-guid = "0F7743EF-A5D3-468E-B58D-9BFFD675938D"
+path-guid = "7EBE2C8E-A9F1-46CD-ADA1-B15CE443E18E"
+license = false
+eula = false
+
+[[bin]]
+name = "agy-gateway-proxy"
+path = "src/main.rs"
+
+[[bin]]
+name = "agy-gateway-ctl"
+path = "src/bin/agy-gateway-ctl.rs"
+
 [dependencies]
+agy-gateway-ctl = { path = "../agy-gateway-ctl" }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 base64 = "0.22"
 bytes = "1"

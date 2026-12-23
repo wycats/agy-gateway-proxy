@@ -9,6 +9,8 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
+    thread,
+    time::Duration,
 };
 
 pub struct MacOsPlatform;
@@ -148,22 +150,37 @@ fn launchctl_bootout(uid: &str, label: &str) {
     let _ = Command::new("/bin/launchctl")
         .args(["bootout", &format!("gui/{uid}/{label}")])
         .output();
+    // `launchctl bootout` returns while launchd is still tearing down a live
+    // KeepAlive job; wait briefly for the domain entry to clear so an
+    // immediate `bootstrap` does not race with EIO (error 5).
+    for _ in 0..30 {
+        if !launchctl_loaded(uid, label) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
 }
 
 fn launchctl_bootstrap(uid: &str, plist: &Path) -> Result<(), String> {
-    let out = Command::new("/bin/launchctl")
-        .args(["bootstrap", &format!("gui/{uid}")])
-        .arg(plist)
-        .output()
-        .map_err(|e| format!("failed to run launchctl bootstrap: {e}"))?;
-    if !out.status.success() {
-        return Err(format!(
-            "launchctl bootstrap {} failed: {}",
-            plist.display(),
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
+    let mut last_err = String::new();
+    for attempt in 0..5 {
+        let out = Command::new("/bin/launchctl")
+            .args(["bootstrap", &format!("gui/{uid}")])
+            .arg(plist)
+            .output()
+            .map_err(|e| format!("failed to run launchctl bootstrap: {e}"))?;
+        if out.status.success() {
+            return Ok(());
+        }
+        last_err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        if attempt < 4 {
+            thread::sleep(Duration::from_millis(200));
+        }
     }
-    Ok(())
+    Err(format!(
+        "launchctl bootstrap {} failed: {last_err}",
+        plist.display()
+    ))
 }
 
 fn launchctl_kickstart(uid: &str, label: &str) -> Result<(), String> {
@@ -427,7 +444,7 @@ mod tests {
 
         let proxy = render_proxy_plist(&paths, &env);
         assert!(proxy.contains("<string>dev.agy-gateway.proxy</string>"));
-        assert!(proxy.contains("/Users/alice/.local/libexec/agy-gateway-proxy"));
+        assert!(proxy.contains("/Users/alice/.local/bin/agy-gateway-proxy"));
         assert!(proxy.contains("<string>127.0.0.1:19999</string>"));
 
         let env_plist = render_env_plist(&paths, &env);

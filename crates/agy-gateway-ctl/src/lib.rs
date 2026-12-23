@@ -4,7 +4,7 @@ mod platform;
 
 use config::{
     EnvSettings, GATEWAY_ENV_SHIM, GATEWAY_ENV_VARS, InstallPaths, PERSONAL_ENV_SHIM,
-    SESSION_ENV_VARS, is_loopback_url, write_atomic,
+    SESSION_ENV_VARS, is_cargo_build_dir, is_loopback_url, write_atomic,
 };
 use health::{fetch_health, wait_for_health};
 use platform::{HealOutcome, Platform, ServiceKind, current_platform};
@@ -17,8 +17,11 @@ Usage: agy-gateway-ctl <command> [options]
 
 Commands:
   install [--proxy-bin <PATH>] [--no-relaunch]
-      Atomically install binaries, shell env shims, and OS background services,
-      configure session gateway env, and wait for /health.
+      Install shell env shims and OS background services, configure session
+      gateway env, and wait for /health. When run from an installed bin dir
+      (such as a dist or package-manager install), registers services against
+      the sibling agy-gateway-proxy in place; when run from a build dir or with
+      --proxy-bin, atomically copies both binaries into ~/.local/bin.
   ensure-env [--dry-run] [--no-relaunch]
       Set session gateway env vars and gracefully relaunch desktop apps that
       started before the gateway env was configured (skipping AGY_PERSONAL_MODE=1).
@@ -121,31 +124,56 @@ fn cmd_install(
     proxy_bin: Option<PathBuf>,
     no_relaunch: bool,
 ) -> Result<(), String> {
-    let paths = InstallPaths::from_env()?;
+    let default_paths = InstallPaths::from_env()?;
     let env_cfg = EnvSettings::from_env()?;
 
     let current_exe =
         env::current_exe().map_err(|e| format!("failed to locate agy-gateway-ctl binary: {e}"))?;
-    let proxy_src = proxy_bin.unwrap_or_else(|| {
-        current_exe
-            .parent()
-            .map(|p| p.join("agy-gateway-proxy"))
-            .unwrap_or_else(|| PathBuf::from("agy-gateway-proxy"))
-    });
+    let proxy_exe_name = format!("agy-gateway-proxy{}", env::consts::EXE_SUFFIX);
+    let sibling_proxy = current_exe.parent().map(|p| p.join(&proxy_exe_name));
 
-    let proxy_bytes = fs::read(&proxy_src).map_err(|e| {
-        format!(
-            "failed to read proxy binary {}: {e} (pass --proxy-bin <PATH>)",
-            proxy_src.display()
-        )
-    })?;
-    let ctl_bytes = fs::read(&current_exe)
-        .map_err(|e| format!("failed to read {}: {e}", current_exe.display()))?;
+    // When invoked from a stable installed directory (e.g. ~/.local/bin via
+    // dist, or a package manager bin dir) without an explicit --proxy-bin,
+    // point OS services directly at the sibling binaries so updaters never
+    // leave a stale shadow copy behind.
+    let in_place_dir = match (&proxy_bin, current_exe.parent(), &sibling_proxy) {
+        (None, Some(dir), Some(sibling)) if !is_cargo_build_dir(dir) && sibling.is_file() => {
+            Some(dir.to_path_buf())
+        }
+        _ => None,
+    };
 
-    write_atomic(&paths.proxy_bin(), &proxy_bytes, true)
-        .map_err(|e| format!("failed to install {}: {e}", paths.proxy_bin().display()))?;
-    write_atomic(&paths.ctl_bin(), &ctl_bytes, true)
-        .map_err(|e| format!("failed to install {}: {e}", paths.ctl_bin().display()))?;
+    let paths = if let Some(bin_dir) = in_place_dir {
+        default_paths.with_bin_dir(bin_dir)
+    } else {
+        let proxy_src = proxy_bin
+            .or(sibling_proxy)
+            .unwrap_or_else(|| PathBuf::from(&proxy_exe_name));
+
+        let proxy_bytes = fs::read(&proxy_src).map_err(|e| {
+            format!(
+                "failed to read proxy binary {}: {e} (pass --proxy-bin <PATH>)",
+                proxy_src.display()
+            )
+        })?;
+        let ctl_bytes = fs::read(&current_exe)
+            .map_err(|e| format!("failed to read {}: {e}", current_exe.display()))?;
+
+        write_atomic(&default_paths.proxy_bin(), &proxy_bytes, true).map_err(|e| {
+            format!(
+                "failed to install {}: {e}",
+                default_paths.proxy_bin().display()
+            )
+        })?;
+        write_atomic(&default_paths.ctl_bin(), &ctl_bytes, true).map_err(|e| {
+            format!(
+                "failed to install {}: {e}",
+                default_paths.ctl_bin().display()
+            )
+        })?;
+        default_paths
+    };
+
     write_atomic(&paths.gateway_env_shim(), GATEWAY_ENV_SHIM.as_bytes(), false).map_err(|e| {
         format!(
             "failed to install {}: {e}",
@@ -164,10 +192,15 @@ fn cmd_install(
         )
     })?;
 
-    // Remove older libexec copy if agy-gateway-ctl was previously installed there.
-    let old_ctl = paths.libexec_dir.join("agy-gateway-ctl");
-    if old_ctl != paths.ctl_bin() {
-        let _ = fs::remove_file(&old_ctl);
+    // Clean up legacy ~/.local/libexec copies from earlier installs so the
+    // daemon always runs from the single bin_dir owned by dist or install.
+    for old_bin in [
+        paths.legacy_libexec_ctl_bin(),
+        paths.legacy_libexec_proxy_bin(),
+    ] {
+        if old_bin != paths.ctl_bin() && old_bin != paths.proxy_bin() {
+            let _ = fs::remove_file(&old_bin);
+        }
     }
 
     configure_session_env(platform, &env_cfg)?;
@@ -177,8 +210,9 @@ fn cmd_install(
     let status = wait_for_health(&health_url, 25, Duration::from_millis(200))
         .map_err(|e| format!("timed out waiting for {health_url}/health: {e}"))?;
     println!(
-        "Installed and healthy: {} (source={}, models={}, unmatched_seats={}, dropped_seats={})",
+        "Installed and healthy: {} (bin={}, source={}, models={}, unmatched_seats={}, dropped_seats={})",
         health_url,
+        paths.proxy_bin().display(),
         status.catalog_source,
         status.model_count,
         status.unmatched_seats.len(),
@@ -331,7 +365,7 @@ fn cmd_uninstall(platform: &dyn Platform) -> Result<(), String> {
     Ok(())
 }
 
-fn main() -> ExitCode {
+pub fn run() -> ExitCode {
     let mut args = env::args().skip(1);
     let Some(cmd) = args.next() else {
         usage();

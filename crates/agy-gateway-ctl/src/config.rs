@@ -123,12 +123,29 @@ impl InstallPaths {
         }
     }
 
+    pub fn with_bin_dir(mut self, bin_dir: PathBuf) -> Self {
+        self.bin_dir = bin_dir;
+        self
+    }
+
     pub fn proxy_bin(&self) -> PathBuf {
-        self.libexec_dir.join("agy-gateway-proxy")
+        self.bin_dir
+            .join(format!("agy-gateway-proxy{}", env::consts::EXE_SUFFIX))
     }
 
     pub fn ctl_bin(&self) -> PathBuf {
-        self.bin_dir.join("agy-gateway-ctl")
+        self.bin_dir
+            .join(format!("agy-gateway-ctl{}", env::consts::EXE_SUFFIX))
+    }
+
+    pub fn legacy_libexec_proxy_bin(&self) -> PathBuf {
+        self.libexec_dir
+            .join(format!("agy-gateway-proxy{}", env::consts::EXE_SUFFIX))
+    }
+
+    pub fn legacy_libexec_ctl_bin(&self) -> PathBuf {
+        self.libexec_dir
+            .join(format!("agy-gateway-ctl{}", env::consts::EXE_SUFFIX))
     }
 
     pub fn gateway_env_shim(&self) -> PathBuf {
@@ -138,6 +155,25 @@ impl InstallPaths {
     pub fn personal_env_shim(&self) -> PathBuf {
         self.lib_dir.join("agy-personal-env.sh")
     }
+}
+
+/// Returns true when `dir` looks like a Cargo build output directory (such as
+/// `target/release` or `<custom-target>/aarch64-apple-darwin/release`) rather
+/// than a stable installed bin directory.
+pub fn is_cargo_build_dir(dir: &Path) -> bool {
+    let Some(name) = dir.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    if !matches!(name, "debug" | "release" | "dist") {
+        return false;
+    }
+    dir.ancestors().skip(1).take(2).any(|ancestor| {
+        ancestor
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n == "target" || n.ends_with("-target"))
+            || ancestor.join("CACHEDIR.TAG").exists()
+    })
 }
 
 pub fn is_loopback_url(url: &str) -> bool {
@@ -262,5 +298,20 @@ mod tests {
         assert_eq!(fs::read(&file).unwrap(), b"world");
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn distinguishes_cargo_build_dirs_from_installed_bin_dirs() {
+        assert!(is_cargo_build_dir(Path::new("/repo/target/release")));
+        assert!(is_cargo_build_dir(Path::new(
+            "/repo/target/aarch64-apple-darwin/release"
+        )));
+        assert!(is_cargo_build_dir(Path::new(
+            "/Users/alice/Library/Caches/cargo-target/release"
+        )));
+        assert!(is_cargo_build_dir(Path::new("/repo/target/dist")));
+        assert!(!is_cargo_build_dir(Path::new("/Users/alice/.local/bin")));
+        assert!(!is_cargo_build_dir(Path::new("/opt/homebrew/bin")));
+        assert!(!is_cargo_build_dir(Path::new("/usr/local/bin")));
     }
 }
